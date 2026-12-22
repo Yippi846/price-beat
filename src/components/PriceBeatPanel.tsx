@@ -270,9 +270,10 @@ export function PriceBeatPanel({ title, brand, offers }: Props) {
       )}
 
       <p className="muted tiny" style={{ margin: 0 }}>
-        Price-beat targets are only JB Hi-Fi, Harvey Norman, The Good Guys and Bing Lee, using their published policies. CeX,
-        Officeworks and Amazon AU are for finding cheaper prices. CeX sells second-hand goods, and a used price is not
-        like-for-like with new stock.
+        Price-beat targets are only {RETAILER_IDS.map(retailerName).join(', ')}, each using its own published policy. CeX,
+        Officeworks and Amazon AU are for finding cheaper prices only. CeX sells second-hand goods, and a used price is not
+        like-for-like with new stock. Policy terms can change: check the policy page before you claim. Read date for each
+        policy: {POLICIES[target].checkedOn}.
       </p>
     </div>
   );
