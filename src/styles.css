@@ -327,6 +327,36 @@ select.input {
   color: var(--accent);
 }
 
+.pill-used {
+  background: rgba(255, 176, 32, 0.12);
+  border-color: rgba(255, 176, 32, 0.45);
+  color: var(--warn);
+}
+
+.cond-used {
+  color: var(--warn);
+}
+
+.notice-used {
+  border-color: rgba(255, 176, 32, 0.45);
+  background: rgba(255, 176, 32, 0.08);
+  color: #ffd48a;
+}
+
+.blocked-card summary {
+  min-height: 44px;
+  font-weight: 700;
+}
+
+.blocked-card .blocked-row:first-of-type {
+  margin-top: 8px;
+}
+
+.offer-price {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 /* Cards */
 .card {
   background: var(--surface);
