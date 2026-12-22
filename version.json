@@ -1,11 +1,11 @@
 {
-  "version": "1.1.0",
-  "publishedAt": "2026-12-22T22:10:07.749Z",
+  "version": "1.2.0",
+  "publishedAt": "2026-12-22T22:46:59.069Z",
   "notes": [
-    "Live prices from Officeworks, Amazon AU and CeX, next to JB Hi-Fi and The Good Guys.",
-    "CeX second-hand prices show the grade (A, B or C) and are marked used. A used price is never treated as new.",
-    "More shops that block price reads (eBay AU, Kogan, Big W, Target, Mighty Ape, The Gamesmen) show a direct search link and accept a typed price.",
-    "Price-beat checks still cover only JB Hi-Fi, Harvey Norman, The Good Guys and Bing Lee."
+    "See what was searched at each shop in a new 'What we searched' area under the results.",
+    "Live prices from BCF, Rebel Sport and Anaconda join JB Hi-Fi, The Good Guys, Officeworks, Amazon AU and CeX.",
+    "BCF, Rebel Sport and Anaconda are price-beat targets using their own published policies. Anaconda publishes a 10% beat (in store, before you buy).",
+    "Each policy shows the date it was read. Terms can change: check the policy page before you claim."
   ],
   "androidUrl": "https://price-beat-2kgo6h.freebuff.site/price-beat.apk",
   "webUrl": "https://price-beat-2kgo6h.freebuff.site",

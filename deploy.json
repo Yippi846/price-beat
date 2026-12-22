@@ -8,7 +8,11 @@
     { "name": "tgg.js", "type": "esm", "path": "worker-dist/tgg.js" },
     { "name": "officeworks.js", "type": "esm", "path": "worker-dist/officeworks.js" },
     { "name": "amazon.js", "type": "esm", "path": "worker-dist/amazon.js" },
-    { "name": "cex.js", "type": "esm", "path": "worker-dist/cex.js" }
+    { "name": "cex.js", "type": "esm", "path": "worker-dist/cex.js" },
+    { "name": "srg.js", "type": "esm", "path": "worker-dist/srg.js" },
+    { "name": "bcf.js", "type": "esm", "path": "worker-dist/bcf.js" },
+    { "name": "rebel.js", "type": "esm", "path": "worker-dist/rebel.js" },
+    { "name": "anaconda.js", "type": "esm", "path": "worker-dist/anaconda.js" }
   ],
   "assetsDirectory": "dist",
   "spa": true
