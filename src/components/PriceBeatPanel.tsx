@@ -1,9 +1,10 @@
 import { useEffect, useId, useState } from 'react';
 import { formatAud, parsePrice } from '../lib/format';
 import { openExternal } from '../lib/native';
-import { POLICIES, RETAILER_IDS, retailerName } from '../lib/policies';
+import { conditionLabel, isUsed } from '../lib/offers';
+import { POLICIES, RETAILER_IDS, retailerName, SHOP_IDS } from '../lib/policies';
 import { calcPriceBeat, type PriceBeatResult } from '../lib/pricebeat';
-import type { Offer, RetailerId } from '../lib/types';
+import type { Offer, RetailerId, ShopId } from '../lib/types';
 import { Icon } from './Icon';
 
 interface Props {
@@ -16,18 +17,22 @@ export function PriceBeatPanel({ title, brand, offers }: Props) {
   const uid = useId();
   const firstTarget = RETAILER_IDS.find((id) => offers.some((o) => o.retailer === id)) ?? 'jb';
   const [target, setTarget] = useState<RetailerId>(firstTarget);
-  const [competitor, setCompetitor] = useState<RetailerId | 'other'>('other');
+  const [competitor, setCompetitor] = useState<ShopId | 'other'>('other');
   const [competitorPrice, setCompetitorPrice] = useState('');
   const [delivery, setDelivery] = useState('');
   const [targetPrice, setTargetPrice] = useState('');
 
-  const signature = `${title}|${offers.map((o) => `${o.retailer}:${o.price}`).join(',')}`;
+  const signature = `${title}|${offers.map((o) => `${o.retailer}:${o.price}:${o.condition ?? 'new'}`).join(',')}`;
 
   useEffect(() => {
     const targetOffer = offers.find((o) => o.retailer === target);
     setTargetPrice(targetOffer ? String(targetOffer.price) : '');
-    const others = offers.filter((o) => o.retailer !== target).sort((a, b) => a.price - b.price);
-    const best = others[0];
+    // Auto-fill only with a new item. A used CeX price is not like-for-like.
+    const others = offers
+      .filter((o) => o.retailer !== target && !isUsed(o))
+      .sort((a, b) => a.price - b.price);
+    const beatShopOffer = others.find((o) => (RETAILER_IDS as string[]).includes(o.retailer));
+    const best = beatShopOffer ?? others[0];
     if (best) {
       setCompetitor(best.retailer);
       setCompetitorPrice(String(best.price));
@@ -38,8 +43,10 @@ export function PriceBeatPanel({ title, brand, offers }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, signature]);
 
-  const otherRetailers = RETAILER_IDS.filter((id) => id !== target);
+  const otherShops = SHOP_IDS.filter((id) => id !== target);
   const competitorName = competitor === 'other' ? 'another store' : retailerName(competitor);
+  const competitorOffer = competitor === 'other' ? undefined : offers.find((o) => o.retailer === competitor);
+  const competitorIsUsed = competitorOffer ? isUsed(competitorOffer) : false;
 
   const targetNumber = parsePrice(targetPrice);
   const competitorNumber = parsePrice(competitorPrice);
@@ -117,7 +124,7 @@ export function PriceBeatPanel({ title, brand, offers }: Props) {
           className="input"
           value={competitor}
           onChange={(event) => {
-            const value = event.target.value as RetailerId | 'other';
+            const value = event.target.value as ShopId | 'other';
             setCompetitor(value);
             if (value === 'other') {
               setCompetitorPrice('');
@@ -127,18 +134,25 @@ export function PriceBeatPanel({ title, brand, offers }: Props) {
             }
           }}
         >
-          {otherRetailers.map((id) => {
+          {otherShops.map((id) => {
             const offer = offers.find((o) => o.retailer === id);
             return (
               <option key={id} value={id}>
                 {retailerName(id)}
-                {offer ? ` — ${formatAud(offer.price)}` : ''}
+                {offer ? ` — ${formatAud(offer.price)} (${conditionLabel(offer)})` : ''}
               </option>
             );
           })}
           <option value="other">Another store</option>
         </select>
       </div>
+
+      {competitorIsUsed && (
+        <div className="notice notice-warn">
+          This price is for a second-hand CeX item. Most price-beat policies need a new, identical item, so this claim may not be
+          approved. Use the price as a guide, or enter a new-item price instead.
+        </div>
+      )}
 
       <div className="two-col">
         <div className="field">
@@ -254,6 +268,12 @@ export function PriceBeatPanel({ title, brand, offers }: Props) {
           </div>
         </div>
       )}
+
+      <p className="muted tiny" style={{ margin: 0 }}>
+        Price-beat targets are only JB Hi-Fi, Harvey Norman, The Good Guys and Bing Lee, using their published policies. CeX,
+        Officeworks and Amazon AU are for finding cheaper prices. CeX sells second-hand goods, and a used price is not
+        like-for-like with new stock.
+      </p>
     </div>
   );
 }
