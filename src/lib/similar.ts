@@ -100,7 +100,7 @@ export function findCheaperSimilar(target: Pick<Offer, 'retailer' | 'title' | 'p
     if (!(candidate.price < target.price - 0.005)) continue;
     const match = classifyMatch(target.title, candidate.title);
     if (!match) continue;
-    const dedupeKey = normaliseTitle(candidate.title);
+    const dedupeKey = `${normaliseTitle(candidate.title)}|${candidate.condition ?? 'new'}`;
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
     found.push({ offer: candidate, match });
