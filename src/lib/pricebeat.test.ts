@@ -8,7 +8,8 @@ describe('published policies', () => {
       const policy = POLICIES[id];
       expect(policy.sourceUrl).toMatch(/^https:\/\//);
       expect(policy.checkedOn).toBe('2026-12-22');
-      expect(policy.publishedBeatPercent).toBeNull();
+      // Only Anaconda publishes a fixed percentage (10%). Every other retailer is null.
+      expect(policy.publishedBeatPercent).toBe(id === 'anaconda' ? 10 : null);
       expect(policy.claim.length).toBeGreaterThan(0);
       expect(policy.conditions.length).toBeGreaterThan(0);
       expect(policy.exclusions.length).toBeGreaterThan(0);
@@ -25,6 +26,14 @@ describe('published policies', () => {
     expect(POLICIES.jb.addsCompetitorDelivery).toBe(true);
     expect(POLICIES.bing.addsCompetitorDelivery).toBe(true);
     expect(POLICIES.bing.excludedBrands).toContain('apple');
+    expect(POLICIES.bcf.beatType).toBe('match');
+    expect(POLICIES.bcf.addsCompetitorDelivery).toBe(true);
+    expect(POLICIES.rebel.beatType).toBe('match');
+    expect(POLICIES.rebel.addsCompetitorDelivery).toBe(true);
+    expect(POLICIES.anaconda.beatType).toBe('beat');
+    expect(POLICIES.anaconda.publishedBeatPercent).toBe(10);
+    expect(POLICIES.anaconda.addsCompetitorDelivery).toBe(true);
+    expect(POLICIES.anaconda.claimWindowDays).toBe(0);
   });
 });
 
@@ -156,6 +165,81 @@ describe('calcPriceBeat - Bing Lee', () => {
   });
 });
 
+describe('calcPriceBeat - BCF', () => {
+  it('matches the final competitor price including delivery, with no extra percentage', () => {
+    const result = calcPriceBeat({
+      target: 'bcf',
+      targetPrice: 159,
+      competitorPrice: 140,
+      competitorDelivery: 10,
+      competitorName: 'Anaconda',
+    });
+    expect(result.eligible).toBe(true);
+    expect(result.outcome).toBe('match');
+    expect(result.priceYouPay).toBe(150);
+    expect(result.savings).toBe(9);
+    expect(result.beatExtra).toBe(0);
+    expect(result.beatPercent).toBeNull();
+    expect(result.headline).toContain('should match Anaconda');
+    expect(result.notes.join(' ')).toContain('delivery');
+  });
+});
+
+describe('calcPriceBeat - Rebel Sport', () => {
+  it('matches an identical in-stock product and adds delivery', () => {
+    const result = calcPriceBeat({
+      target: 'rebel',
+      targetPrice: 120,
+      competitorPrice: 100,
+      competitorDelivery: 12,
+      competitorName: 'BCF',
+    });
+    expect(result.eligible).toBe(true);
+    expect(result.outcome).toBe('match');
+    expect(result.priceYouPay).toBe(112);
+    expect(result.savings).toBe(8);
+    expect(result.beatExtra).toBe(0);
+    expect(result.notes.join(' ')).toContain('delivery');
+  });
+});
+
+describe('calcPriceBeat - Anaconda', () => {
+  it('beats the competitor final price by the published 10%', () => {
+    const result = calcPriceBeat({
+      target: 'anaconda',
+      targetPrice: 200,
+      competitorPrice: 150,
+      competitorDelivery: 10,
+      competitorName: 'BCF',
+    });
+    expect(result.eligible).toBe(true);
+    expect(result.outcome).toBe('beat');
+    expect(result.beatPercent).toBe(10);
+    expect(result.competitorEffective).toBe(160);
+    expect(result.beatExtra).toBe(16);
+    expect(result.priceYouPay).toBe(144);
+    expect(result.savings).toBe(56);
+    expect(result.headline).toContain('beat it by 10%');
+    expect(result.headline).toContain('$144.00');
+    expect(result.notes.join(' ')).toContain('in store only');
+    expect(result.steps.join(' ')).toContain('not available for online purchases');
+  });
+
+  it('rounds the 10% beat to cents', () => {
+    const result = calcPriceBeat({ target: 'anaconda', targetPrice: 100, competitorPrice: 99.95 });
+    expect(result.beatExtra).toBe(9.99);
+    expect(result.priceYouPay).toBe(89.96);
+    expect(result.savings).toBe(10.04);
+  });
+
+  it('still says no when Anaconda is already cheaper', () => {
+    const result = calcPriceBeat({ target: 'anaconda', targetPrice: 90, competitorPrice: 150 });
+    expect(result.eligible).toBe(false);
+    expect(result.outcome).toBe('already-cheaper');
+    expect(result.priceYouPay).toBe(90);
+  });
+});
+
 describe('calcPriceBeat - general', () => {
   it('rounds money to cents', () => {
     const result = calcPriceBeat({ target: 'jb', targetPrice: 100, competitorPrice: 90.05, competitorDelivery: 2.55 });
@@ -174,7 +258,7 @@ describe('calcPriceBeat - general', () => {
   it('rejects prices of zero, negative numbers and missing values', () => {
     expect(() => calcPriceBeat({ target: 'jb', targetPrice: 0, competitorPrice: 100 })).toThrow(RangeError);
     expect(() => calcPriceBeat({ target: 'jb', targetPrice: 100, competitorPrice: -1 })).toThrow(RangeError);
-    expect(() => calcPriceBeat({ target: 'jb', targetPrice: Number.NaN, competitorPrice: 100 })).toThrow(RangeError);
+    expect(() => calcPriceBeat({ target: 'jb', targetPrice: 100, competitorPrice: Number.NaN })).toThrow(RangeError);
     expect(() => calcPriceBeat({ target: 'jb', targetPrice: 100, competitorPrice: 90, competitorDelivery: -5 })).toThrow(
       RangeError,
     );
