@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { compareBookmarks, type Bookmark } from '../lib/bookmarks';
 import { formatAud } from '../lib/format';
+import { conditionLabel } from '../lib/offers';
 import { retailerName } from '../lib/policies';
 
 interface Props {
@@ -16,7 +17,7 @@ export function CompareScreen({ bookmarks, onFind }: Props) {
       <div>
         <p className="eyebrow">Side by side</p>
         <h1 className="page-title">Compare saved items</h1>
-        <p className="muted">Sorted by the latest price. The best price is highlighted.</p>
+        <p className="muted">Sorted by the latest price. The best price is highlighted. Used items are marked and are not like-for-like with new stock.</p>
       </div>
 
       {comparison.count === 0 ? (
@@ -54,7 +55,12 @@ export function CompareScreen({ bookmarks, onFind }: Props) {
                   {item.id === comparison.bestId && <span className="pill pill-accent">Best price</span>}
                 </div>
                 <h3 className="card-title">{item.title}</h3>
-                <div className="muted small">{retailerName(item.retailer)}</div>
+                <div className="muted small">
+                  {retailerName(item.retailer)} ·{' '}
+                  <span className={item.condition === 'used' ? 'cond-used' : ''}>
+                    {conditionLabel({ condition: item.condition, grade: item.grade, source: 'live' })}
+                  </span>
+                </div>
                 <div className="compare-price-row">
                   <span className="compare-price">{formatAud(item.priceNow)}</span>
                   {item.diffFromBest > 0 ? (
