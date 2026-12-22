@@ -50,12 +50,16 @@ function money(value: number): string {
 /**
  * Work out the price-beat result for one retailer.
  *
- * Only published public rules are used:
- * - JB Hi-Fi, Harvey Norman and Bing Lee match the lower price (no percentage).
+ * Only published public rules are used (each recorded in POLICIES with the
+ * date its policy page was read):
+ * - JB Hi-Fi, Harvey Norman, Bing Lee, BCF and Rebel Sport match the lower
+ *   price (no percentage).
  * - The Good Guys says it will beat a lower price but publishes no fixed
  *   percentage, so the result is the lower price and the team sets the final price.
- * - JB Hi-Fi, The Good Guys and Bing Lee add the competitor's delivery cost.
- *   Harvey Norman excludes pricing that includes delivery or installation.
+ * - Anaconda publishes a 10% Lowest Price Guarantee: it beats the competitor's
+ *   final price (including delivery) by 10%, in store and before purchase only.
+ * - All except Harvey Norman add the competitor's delivery cost. Harvey Norman
+ *   excludes pricing that includes delivery or installation.
  */
 export function calcPriceBeat(input: PriceBeatInput): PriceBeatResult {
   const policy = POLICIES[input.target];
@@ -108,8 +112,16 @@ export function calcPriceBeat(input: PriceBeatInput): PriceBeatResult {
   }
   if (policy.id === 'tgg') {
     notes.push('The Good Guys publishes no fixed Price Beat percentage. This is the lower price; the team sets the final price.');
-    if (policy.afterPurchase) notes.push(policy.afterPurchase);
   }
+  if (policy.publishedBeatPercent !== null) {
+    notes.push(
+      `${policy.name} publishes a ${policy.publishedBeatPercent}% beat on the competitor's final price${policy.addsCompetitorDelivery ? ' (including delivery)' : ''}.`,
+    );
+    if (policy.id === 'anaconda') {
+      notes.push('The Anaconda 10% guarantee is in store only and must be claimed before you buy. It is not available online or after purchase.');
+    }
+  }
+  if (policy.afterPurchase) notes.push(policy.afterPurchase);
 
   const excluded = brand.length > 0 && (policy.excludedBrands ?? []).some((b) => brand === b);
   if (excluded) {
@@ -146,14 +158,20 @@ export function calcPriceBeat(input: PriceBeatInput): PriceBeatResult {
     };
   }
 
-  const savings = roundMoney(targetPrice - competitorEffective);
-  const priceYouPay = competitorEffective;
   const outcome: PriceBeatOutcome = policy.beatType === 'beat' ? 'beat' : 'match';
+  // Extra saving above the competitor price. Only a percentage the retailer
+  // itself publishes is applied (Anaconda: 10%).
+  const beatExtra =
+    policy.publishedBeatPercent !== null ? roundMoney((competitorEffective * policy.publishedBeatPercent) / 100) : 0;
+  const priceYouPay = roundMoney(competitorEffective - beatExtra);
+  const savings = roundMoney(targetPrice - priceYouPay);
 
   const headline =
     outcome === 'match'
       ? `${policy.name} should match ${competitorName}: you pay ${money(priceYouPay)}.`
-      : `${policy.name} Price Beat: ask for about ${money(priceYouPay)}.`;
+      : policy.publishedBeatPercent !== null
+        ? `${policy.name} should beat it by ${policy.publishedBeatPercent}%: ask for ${money(priceYouPay)}.`
+        : `${policy.name} Price Beat: ask for about ${money(priceYouPay)}.`;
 
   return {
     ...base,
@@ -161,7 +179,7 @@ export function calcPriceBeat(input: PriceBeatInput): PriceBeatResult {
     outcome,
     priceYouPay,
     savings,
-    beatExtra: 0,
+    beatExtra,
     headline,
     reasons: [],
     notes,
