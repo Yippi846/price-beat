@@ -105,6 +105,21 @@ export async function checkForUpdate(current: string = APP_VERSION): Promise<Upd
       };
     }
     if (info) {
+      // When the release has no version.json asset, read the update file on main
+      // for the Android/iOS links. The release notes still win.
+      if (!versionAsset) {
+        try {
+          const raw = infoFromVersionJson(await fetchJson(RAW_VERSION));
+          if (raw) {
+            info.androidUrl = info.androidUrl || raw.androidUrl;
+            info.iosUrl = info.iosUrl || raw.iosUrl;
+            info.webUrl = info.webUrl || raw.webUrl;
+            if (info.notes.length === 0) info.notes = raw.notes;
+          }
+        } catch {
+          // Links fall back to the defaults below.
+        }
+      }
       if (asset?.browser_download_url) info.androidUrl = asset.browser_download_url;
       info.webUrl = info.webUrl || WEB_URL_FALLBACK;
       info.androidUrl = info.androidUrl || APK_URL_FALLBACK;

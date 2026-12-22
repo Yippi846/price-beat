@@ -3,7 +3,7 @@ import { Browser } from '@capacitor/browser';
 
 export const REPO_URL = 'https://github.com/Yippi846/price-beat';
 export const WEB_URL_FALLBACK = 'https://price-beat-2kgo6h.freebuff.site';
-export const APK_URL_FALLBACK = 'https://github.com/Yippi846/price-beat/releases/latest/download/price-beat.apk';
+export const APK_URL_FALLBACK = 'https://price-beat-2kgo6h.freebuff.site/price-beat.apk';
 
 export function isNativePlatform(): boolean {
   return Capacitor.isNativePlatform();
