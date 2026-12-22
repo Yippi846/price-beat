@@ -1,4 +1,4 @@
-import type { Offer, RetailerId } from './types';
+import type { Offer, OfferCondition, ShopId } from './types';
 
 export const BOOKMARKS_KEY = 'pricebeat.bookmarks.v1';
 
@@ -11,13 +11,17 @@ export interface StorageLike {
 export interface Bookmark {
   id: string;
   title: string;
-  retailer: RetailerId;
+  retailer: ShopId;
   /** Price when Ani saved the item. */
   price: number;
   /** Latest price seen, if Ani refreshed it. */
   priceNow: number;
   url: string;
   image?: string;
+  /** New or second-hand. Missing on old bookmarks means new. */
+  condition?: OfferCondition;
+  /** CeX grade (A, B or C) for second-hand items. */
+  grade?: string;
   note: string;
   savedAt: string;
   /** When the price was last checked. */
@@ -26,10 +30,12 @@ export interface Bookmark {
 
 export interface NewBookmark {
   title: string;
-  retailer: RetailerId;
+  retailer: ShopId;
   price: number;
   url: string;
   image?: string;
+  condition?: OfferCondition;
+  grade?: string;
   note?: string;
   checkedAt?: string;
 }
@@ -127,6 +133,8 @@ export function addBookmark(storage: StorageLike, input: NewBookmark, now: numbe
     savedAt: new Date(now).toISOString(),
     checkedAt,
   };
+  if (input.condition) bookmark.condition = input.condition;
+  if (input.grade) bookmark.grade = input.grade;
   saveBookmarks(storage, [bookmark, ...list]);
   return bookmark;
 }
@@ -138,6 +146,8 @@ export function bookmarkFromOffer(offer: Offer, note: string = ''): NewBookmark 
     price: offer.price,
     url: offer.url,
     image: offer.image,
+    ...(offer.condition ? { condition: offer.condition } : {}),
+    ...(offer.grade ? { grade: offer.grade } : {}),
     note,
     checkedAt: offer.checkedAt,
   };
