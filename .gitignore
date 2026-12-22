@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.site-id
+*.log
+.DS_Store
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/build/
+ios/App/App/public/
+ios/App/Pods/
+ios/App/DerivedData/
+
+# Generated native Android project (run: npx cap add android)
+/android/
+/worker-dist/
+/package-lock.json
+
+# Local verification screenshots
+/shots-*.png
