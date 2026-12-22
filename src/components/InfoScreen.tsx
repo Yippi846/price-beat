@@ -11,23 +11,68 @@ interface Props {
 const SOURCES: Array<{ name: string; status: string; detail: string }> = [
   {
     name: 'JB Hi-Fi',
-    status: 'Live',
-    detail: 'Product search and product links are read from jbhifi.com.au and include the price and stock flag shown there.',
+    status: 'Live price',
+    detail: 'Product search and product links are read from jbhifi.com.au and include the price and stock flag shown there. Price-beat target.',
   },
   {
     name: 'The Good Guys',
-    status: 'Live',
-    detail: 'Product search and product links are read from thegoodguys.com.au and include the price shown there.',
+    status: 'Live price',
+    detail: 'Product search and product links are read from thegoodguys.com.au and include the price shown there. Price-beat target.',
+  },
+  {
+    name: 'Officeworks',
+    status: 'Live price',
+    detail: 'Product search prices are read from officeworks.com.au. Shown to help you find a cheaper price. Not a price-beat target.',
+  },
+  {
+    name: 'Amazon AU',
+    status: 'Live price',
+    detail: 'Product search prices are read from amazon.com.au. Shown to help you find a cheaper price. Not a price-beat target.',
+  },
+  {
+    name: 'CeX',
+    status: 'Live price',
+    detail: 'Second-hand and new prices are read from CeX Australia (au.webuy.com). Each CeX price shows its grade (A, B or C). CeX sells second-hand goods, so a used price is marked used and is never treated as new. Not a price-beat target.',
   },
   {
     name: 'Harvey Norman',
     status: 'Blocked',
-    detail: 'Harvey Norman blocks automated price reads with a bot check. Price Beat shows a direct search link. You can type the price you see to use it in the price-beat check or save it.',
+    detail: 'Harvey Norman blocks automated price reads with a bot check. Price-beat target. Price Beat shows a direct search link and lets you type the price you see.',
   },
   {
     name: 'Bing Lee',
     status: 'Blocked',
-    detail: 'Bing Lee blocks automated price reads with HTTP 403. Price Beat shows a direct search link. You can type the price you see to use it in the price-beat check or save it.',
+    detail: 'Bing Lee blocks automated price reads with HTTP 403. Price-beat target. Price Beat shows a direct search link and lets you type the price you see.',
+  },
+  {
+    name: 'eBay AU',
+    status: 'Blocked',
+    detail: 'eBay AU blocks automated price reads with HTTP 403. The app shows a direct search link and lets you type the price you see. Not a price-beat target.',
+  },
+  {
+    name: 'Kogan',
+    status: 'Blocked',
+    detail: 'Kogan blocks automated price reads with HTTP 403. The app shows a direct search link and lets you type the price you see. Not a price-beat target.',
+  },
+  {
+    name: 'Big W',
+    status: 'Blocked',
+    detail: 'Big W does not answer automated price reads. The app shows a direct search link and lets you type the price you see. Not a price-beat target.',
+  },
+  {
+    name: 'Target',
+    status: 'Blocked',
+    detail: 'Target blocks automated price reads with HTTP 429. The app shows a direct search link and lets you type the price you see. Not a price-beat target.',
+  },
+  {
+    name: 'Mighty Ape',
+    status: 'Blocked',
+    detail: 'Mighty Ape blocks automated price reads with HTTP 403. The app shows a direct search link and lets you type the price you see. Not a price-beat target.',
+  },
+  {
+    name: 'The Gamesmen',
+    status: 'Blocked',
+    detail: 'The Gamesmen does not answer automated price reads. The app shows a direct search link and lets you type the price you see. Not a price-beat target.',
   },
 ];
 
@@ -80,7 +125,7 @@ export function InfoScreen({ onCheckUpdate, checking }: Props) {
           <div className="source-row" key={source.name}>
             <div className="retailer-head">
               <strong>{source.name}</strong>
-              <span className={`pill${source.status === 'Live' ? ' pill-accent' : ''}`}>{source.status}</span>
+              <span className={`pill${source.status === 'Live price' ? ' pill-accent' : ''}`}>{source.status}</span>
             </div>
             <p className="muted small" style={{ margin: '4px 0 0' }}>
               {source.detail}
@@ -99,7 +144,10 @@ export function InfoScreen({ onCheckUpdate, checking }: Props) {
             What each retailer publishes
           </h2>
           <p className="muted small">
-            Read from each retailer's public policy page on 22 December 2026. None of these four retailers publishes a fixed percentage they beat by. They match the lower price, except The Good Guys which says it will beat it but publishes no percentage.
+            Price-beat checks cover only these four retailers: JB Hi-Fi, Harvey Norman, The Good Guys and Bing Lee. Read from each retailer's public policy page on 22 December 2026. None of these four retailers publishes a fixed percentage they beat by. They match the lower price, except The Good Guys which says it will beat it but publishes no percentage.
+          </p>
+          <p className="muted small">
+            CeX and the other shops are for finding cheaper prices. They are not price-beat targets. CeX sells second-hand goods: used prices show the grade and are not like-for-like with new stock.
           </p>
         </div>
 
