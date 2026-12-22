@@ -1,7 +1,8 @@
 import { formatAud, timeAgo } from '../lib/format';
 import { openExternal } from '../lib/native';
 import type { Bookmark } from '../lib/bookmarks';
-import { retailerName } from '../lib/policies';
+import { conditionLabel } from '../lib/offers';
+import { canRefreshPrice, retailerName } from '../lib/policies';
 import { Icon } from './Icon';
 
 interface Props {
@@ -16,6 +17,8 @@ interface Props {
 
 export function SavedScreen({ bookmarks, refreshing, onNote, onRemove, onRefresh, onRefreshAll, onFind }: Props) {
   const anyRefreshing = Object.values(refreshing).some(Boolean);
+  const canRefreshAny = bookmarks.some((b) => canRefreshPrice(b.retailer));
+  const someCannotRefresh = bookmarks.some((b) => !canRefreshPrice(b.retailer));
 
   return (
     <section className="stack" aria-label="Saved items">
@@ -38,9 +41,17 @@ export function SavedScreen({ bookmarks, refreshing, onNote, onRemove, onRefresh
         </div>
       ) : (
         <>
-          <button type="button" className="btn btn-block" onClick={onRefreshAll} disabled={anyRefreshing}>
-            {anyRefreshing ? 'Checking saved prices…' : 'Refresh all saved prices'}
-          </button>
+          {canRefreshAny && (
+            <button type="button" className="btn btn-block" onClick={onRefreshAll} disabled={anyRefreshing}>
+              {anyRefreshing ? 'Checking saved prices…' : 'Refresh all saved prices'}
+            </button>
+          )}
+          {someCannotRefresh && (
+            <p className="muted tiny" style={{ margin: 0 }}>
+              Price refresh works for JB Hi-Fi, The Good Guys and CeX bookmarks. For other shops, tap Open to check the price on the
+              shop page.
+            </p>
+          )}
 
           {bookmarks.map((bookmark) => {
             const current = bookmark.priceNow ?? bookmark.price;
@@ -51,7 +62,11 @@ export function SavedScreen({ bookmarks, refreshing, onNote, onRemove, onRefresh
                 <div>
                   <h3 className="card-title">{bookmark.title}</h3>
                   <div className="muted small">
-                    {retailerName(bookmark.retailer)} · saved {timeAgo(bookmark.savedAt)}
+                    {retailerName(bookmark.retailer)} ·{' '}
+                    <span className={bookmark.condition === 'used' ? 'cond-used' : ''}>
+                      {conditionLabel({ condition: bookmark.condition, grade: bookmark.grade, source: 'live' })}
+                    </span>{' '}
+                    · saved {timeAgo(bookmark.savedAt)}
                   </div>
                 </div>
 
@@ -85,9 +100,11 @@ export function SavedScreen({ bookmarks, refreshing, onNote, onRemove, onRefresh
                 />
 
                 <div className="row-actions">
-                  <button type="button" className="btn btn-sm" onClick={() => onRefresh(bookmark)} disabled={busy}>
-                    {busy ? 'Checking…' : 'Refresh price'}
-                  </button>
+                  {canRefreshPrice(bookmark.retailer) && (
+                    <button type="button" className="btn btn-sm" onClick={() => onRefresh(bookmark)} disabled={busy}>
+                      {busy ? 'Checking…' : 'Refresh price'}
+                    </button>
+                  )}
                   <button type="button" className="btn btn-sm btn-ghost" onClick={() => void openExternal(bookmark.url)}>
                     <Icon name="open" size={18} />
                     Open
