@@ -1,0 +1,34 @@
+{
+  "name": "price-beat",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Price Beat: find cheaper prices at Australian retailers and work out price-beat claims.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 3000",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "release": "node scripts/release.mjs",
+    "cap:sync": "npx cap sync",
+    "android:apk": "cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/browser": "7.0.3",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/ios": "7.6.11",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
