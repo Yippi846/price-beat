@@ -1,7 +1,7 @@
 import { formatAud, timeAgo } from '../lib/format';
 import { openExternal } from '../lib/native';
 import { conditionLabel, type ProductGroup } from '../lib/offers';
-import { retailerName, SHOP_IDS } from '../lib/policies';
+import { RETAILER_IDS, retailerName, SHOP_IDS, SHOPS } from '../lib/policies';
 import type { RetailerFetchResult, SearchResponse, ShopId } from '../lib/types';
 import { Icon } from './Icon';
 
@@ -43,6 +43,9 @@ export function SearchScreen({
     : [];
   const blockedShops = results.filter((entry) => entry.result.status === 'blocked');
   const unavailableShops = results.filter((entry) => entry.result.status === 'unavailable');
+  const liveEntries = results.filter((entry) => SHOPS[entry.id].live);
+  const liveShopNames = SHOP_IDS.filter((id) => SHOPS[id].live).map(retailerName).join(', ');
+  const priceBeatNames = RETAILER_IDS.map(retailerName).join(', ');
 
   return (
     <section className="stack" aria-label="Find prices">
@@ -177,10 +180,44 @@ export function SearchScreen({
             })}
           </div>
 
+          <details className="card">
+            <summary style={{ fontWeight: 700 }}>What we searched</summary>
+            <p className="muted small" style={{ margin: '8px 0 0' }}>
+              Search term sent to every shop: <strong>“{response.query}”</strong>. Here is what each live shop matched it to.
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+              {liveEntries.map(({ id, result }) => {
+                const titles =
+                  result.matched && result.matched.length > 0
+                    ? result.matched
+                    : result.items.slice(0, 3).map((offer) => offer.title);
+                const more = result.items.length > titles.length ? ` (+${result.items.length - titles.length} more)` : '';
+                return (
+                  <div key={id} style={{ display: 'flex', flexDirection: 'column', gap: 1, paddingTop: 6, borderTop: '1px solid var(--line)' }}>
+                    <span style={{ fontSize: 13, fontWeight: 700 }}>{retailerName(id)}</span>
+                    <span className="muted small">
+                      {result.status === 'ok'
+                        ? titles.length > 0
+                          ? `Searched “${result.searchedFor ?? response.query}” · Matched: ${titles.join('; ')}${more}`
+                          : `Searched “${result.searchedFor ?? response.query}” · No matching item returned.`
+                        : `Searched “${result.searchedFor ?? response.query}” · Price could not be read.`}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            {blockedShops.length > 0 && (
+              <p className="muted tiny" style={{ margin: '8px 0 0' }}>
+                Blocked shops ({blockedShops.length}) were sent the same term “{response.query}”, but the app cannot read their
+                prices.
+              </p>
+            )}
+          </details>
+
           <p className="muted small" style={{ margin: 0 }}>
-            Live prices come from JB Hi-Fi, The Good Guys, Officeworks, Amazon AU and CeX. CeX sells second-hand goods, so its
-            prices show the grade and are marked used. A used price is not like-for-like with new stock. Price-beat checks
-            cover only JB Hi-Fi, Harvey Norman, The Good Guys and Bing Lee.
+            Live prices come from {liveShopNames}. CeX sells second-hand goods, so its prices show the grade and are marked used.
+            A used price is not like-for-like with new stock. Price-beat checks cover only {priceBeatNames}, using their own
+            published policies.
           </p>
 
           {unavailableShops.length > 0 && (
