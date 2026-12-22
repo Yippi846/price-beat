@@ -1,8 +1,17 @@
-/** Retailers whose published policy supports a price-beat claim. */
-export type RetailerId = 'jb' | 'tgg' | 'hn' | 'bing';
+/** Retailers whose own published policy supports a price-beat or price-match claim. */
+export type RetailerId = 'jb' | 'tgg' | 'hn' | 'bing' | 'bcf' | 'rebel' | 'anaconda';
 
 /** Shops used only to find a cheaper price (not price-beat targets). */
-export type CompareShopId = 'officeworks' | 'amazon' | 'cex' | 'ebay' | 'kogan' | 'bigw' | 'target' | 'mightyape' | 'gamesmen';
+export type CompareShopId =
+  | 'officeworks'
+  | 'amazon'
+  | 'cex'
+  | 'ebay'
+  | 'kogan'
+  | 'bigw'
+  | 'target'
+  | 'mightyape'
+  | 'gamesmen';
 
 export type ShopId = RetailerId | CompareShopId;
 
@@ -31,6 +40,10 @@ export interface RetailerFetchResult {
   items: Offer[];
   searchUrl: string;
   reason?: string;
+  /** The exact search term sent to this shop. */
+  searchedFor?: string;
+  /** Product titles this shop matched, in order (up to 3). */
+  matched?: string[];
   checkedAt: string;
 }
 

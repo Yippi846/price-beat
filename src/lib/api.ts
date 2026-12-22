@@ -10,6 +10,8 @@ interface RawRetailerResult {
   items?: Array<Omit<Offer, 'source' | 'checkedAt'>>;
   searchUrl?: string;
   reason?: string;
+  searchedFor?: string;
+  matched?: string[];
 }
 
 interface RawSearchResponse {
@@ -66,6 +68,8 @@ export async function searchPrices(query: string): Promise<SearchResponse> {
       })),
       searchUrl: source.searchUrl || directSearchUrl(id, query),
       reason: source.reason,
+      searchedFor: source.searchedFor || query,
+      matched: Array.isArray(source.matched) ? source.matched : [],
       checkedAt,
     };
   }
