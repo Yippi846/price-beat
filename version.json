@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "publishedAt": "2026-12-22T10:30:00.000Z",
+  "notes": [
+    "First release: live prices from JB Hi-Fi and The Good Guys.",
+    "Direct retailer links for Harvey Norman and Bing Lee, which block price reads.",
+    "Price-beat check for all four retailers using their published policies.",
+    "Bookmarks with saved price, notes and a compare screen.",
+    "Android APK, iPhone web app and update check."
+  ],
+  "androidUrl": "https://github.com/Yippi846/price-beat/releases/latest/download/price-beat.apk",
+  "webUrl": "https://price-beat-2kgo6h.freebuff.site",
+  "iosUrl": ""
+}
