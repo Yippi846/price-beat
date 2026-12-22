@@ -59,6 +59,44 @@ describe('groupOffers across shops', () => {
     ]);
     expect(groups).toHaveLength(2);
   });
+
+  it('groups shop titles that differ after the model number', () => {
+    const groups = groupOffers([
+      offer('tgg', 'Sony WH-1000XM5 Noise Cancelling Headphones', 369),
+      offer('jb', 'Sony WH-1000XM5 Premium Noise Cancelling Headphones', 369),
+      offer('officeworks', 'Sony WH-1000XM5 Wireless Noise Cancelling Headphones Black', 368),
+      offer('cex', 'Sony WH-1000XM5 Wireless Noise-Canceling Over-Ears - Black', 260, {
+        condition: 'used',
+        grade: 'B',
+      }),
+    ]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].lowest).toBe(260);
+    expect(groups[0].offers.map((o) => o.retailer)).toEqual(['cex', 'officeworks', 'tgg', 'jb']);
+    expect(groups[0].cheapestNew?.price).toBe(368);
+  });
+
+  it('keeps different colours apart when both titles name a colour', () => {
+    const groups = groupOffers([
+      offer('officeworks', 'Sony WH-1000XM5 Wireless Noise Cancelling Headphones Black', 368),
+      offer('officeworks', 'Sony WH-1000XM5 Wireless Noise Cancelling Headphones Silver', 368),
+      offer('cex', 'Sony WH-1000XM5 Wireless Noise-Cancelling Over-Ears - Silver', 250, {
+        condition: 'used',
+        grade: 'C',
+      }),
+    ]);
+    expect(groups).toHaveLength(2);
+    const silver = groups.find((g) => g.offers.some((o) => o.retailer === 'cex'));
+    expect(silver?.lowest).toBe(250);
+  });
+
+  it('keeps different game years apart', () => {
+    const groups = groupOffers([
+      offer('jb', 'EA Sports FC 26 PlayStation 5', 39),
+      offer('jb', 'EA Sports FC 25 PlayStation 5', 29),
+    ]);
+    expect(groups).toHaveLength(2);
+  });
 });
 
 describe('conditionLabel', () => {
