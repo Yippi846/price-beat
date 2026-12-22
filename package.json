@@ -6,7 +6,9 @@
   "description": "Price Beat: find cheaper prices at Australian retailers and work out price-beat claims.",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
+    "prebuild": "node scripts/make-icons.mjs",
     "build": "tsc --noEmit && vite build",
+    "icons": "node scripts/make-icons.mjs",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

@@ -19,3 +19,10 @@ ios/App/DerivedData/
 
 # Local verification screenshots
 /shots-*.png
+
+# Generated icons (npm run icons / npm run build regenerates them)
+/public/icon-192.png
+/public/icon-512.png
+/public/apple-touch-icon.png
+ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+ios/App/App/Assets.xcassets/Splash.imageset/*.png
