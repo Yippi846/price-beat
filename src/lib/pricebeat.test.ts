@@ -258,7 +258,7 @@ describe('calcPriceBeat - general', () => {
   it('rejects prices of zero, negative numbers and missing values', () => {
     expect(() => calcPriceBeat({ target: 'jb', targetPrice: 0, competitorPrice: 100 })).toThrow(RangeError);
     expect(() => calcPriceBeat({ target: 'jb', targetPrice: 100, competitorPrice: -1 })).toThrow(RangeError);
-    expect(() => calcPriceBeat({ target: 'jb', targetPrice: 100, competitorPrice: Number.NaN })).toThrow(RangeError);
+    expect(() => calcPriceBeat({ target: 'jb', targetPrice: Number.NaN, competitorPrice: 100 })).toThrow(RangeError);
     expect(() => calcPriceBeat({ target: 'jb', targetPrice: 100, competitorPrice: 90, competitorDelivery: -5 })).toThrow(
       RangeError,
     );
