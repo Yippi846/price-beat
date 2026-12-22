@@ -1,5 +1,5 @@
 /* Price Beat service worker. Version is replaced by scripts/release.mjs. */
-const CACHE = 'price-beat-v1.0.0';
+const CACHE = 'price-beat-v1.1.0';
 const CORE = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
