@@ -7,6 +7,8 @@
  *  - Officeworks (officeworks.ts)
  *  - Amazon AU (amazon.ts)
  *  - CeX Australia (cex.ts): second-hand grades (A, B, C) and new stock.
+ *  - BCF (bcf.ts) and Rebel Sport (rebel.ts), using srg.ts
+ *  - Anaconda (anaconda.ts)
  * Blocked sources (plainly reported, with a direct search link):
  *  - Harvey Norman, Bing Lee, eBay AU, Kogan, Big W, Target, Mighty Ape,
  *    The Gamesmen.
@@ -20,6 +22,9 @@ import { fetchTGG, parseTGGProduct } from './tgg.js';
 import { fetchOfficeworks } from './officeworks.js';
 import { fetchAmazon } from './amazon.js';
 import { fetchCeX, parseCeXHit, queryCeX } from './cex.js';
+import { fetchBCF } from './bcf.js';
+import { fetchRebel } from './rebel.js';
+import { fetchAnaconda } from './anaconda.js';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -30,11 +35,24 @@ interface RetailerResult {
   items: Offer[];
   searchUrl: string;
   reason?: string;
+  /** The search term sent to this shop. */
+  searchedFor: string;
+  /** Product titles this shop matched, in order (up to 3). */
+  matched: string[];
   checkedAt: string;
 }
 
 /** Shops that returned ok on the last live probe. Others are reported blocked. */
-const LIVE_SHOPS: Array<'jb' | 'tgg' | 'officeworks' | 'amazon' | 'cex'> = ['jb', 'tgg', 'officeworks', 'amazon', 'cex'];
+const LIVE_SHOPS: Array<'jb' | 'tgg' | 'officeworks' | 'amazon' | 'cex' | 'bcf' | 'rebel' | 'anaconda'> = [
+  'jb',
+  'tgg',
+  'officeworks',
+  'amazon',
+  'cex',
+  'bcf',
+  'rebel',
+  'anaconda',
+];
 
 const BLOCKED_REASONS: Record<string, string> = {
   hn: 'Harvey Norman blocks automated price reads (bot check). Open the search link and type the price you see.',
@@ -86,6 +104,12 @@ function directSearchUrl(retailer: string, query: string): string {
       return `https://www.amazon.com.au/s/?k=${q}`;
     case 'cex':
       return `https://au.webuy.com/search?stext=${q}`;
+    case 'bcf':
+      return `https://www.bcf.com.au/search?q=${q}`;
+    case 'rebel':
+      return `https://www.rebelsport.com.au/search?q=${q}`;
+    case 'anaconda':
+      return `https://www.anacondastores.com/search?q=${q}`;
     case 'ebay':
       return `https://www.ebay.com.au/sch/i.html?_nkw=${q}`;
     case 'kogan':
@@ -106,11 +130,11 @@ function directSearchUrl(retailer: string, query: string): string {
 /* ------------------------------ Handlers ------------------------------ */
 
 function failed(retailer: string, query: string, reason: string, checkedAt: string): RetailerResult {
-  return { status: 'unavailable', items: [], searchUrl: directSearchUrl(retailer, query), reason, checkedAt };
+  return { status: 'unavailable', items: [], searchUrl: directSearchUrl(retailer, query), reason, searchedFor: query, matched: [], checkedAt };
 }
 
 function blocked(retailer: string, query: string, reason: string, checkedAt: string): RetailerResult {
-  return { status: 'blocked', items: [], searchUrl: directSearchUrl(retailer, query), reason, checkedAt };
+  return { status: 'blocked', items: [], searchUrl: directSearchUrl(retailer, query), reason, searchedFor: query, matched: [], checkedAt };
 }
 
 const FETCHERS: Record<(typeof LIVE_SHOPS)[number], (query: string) => Promise<Offer[]>> = {
@@ -119,6 +143,9 @@ const FETCHERS: Record<(typeof LIVE_SHOPS)[number], (query: string) => Promise<O
   officeworks: fetchOfficeworks,
   amazon: fetchAmazon,
   cex: fetchCeX,
+  bcf: fetchBCF,
+  rebel: fetchRebel,
+  anaconda: fetchAnaconda,
 };
 
 const FAILED_TEXT: Record<(typeof LIVE_SHOPS)[number], string> = {
@@ -127,6 +154,9 @@ const FAILED_TEXT: Record<(typeof LIVE_SHOPS)[number], string> = {
   officeworks: 'Officeworks prices could not be read right now. Open the retailer search link instead.',
   amazon: 'Amazon AU prices could not be read right now. Open the retailer search link instead.',
   cex: 'CeX prices could not be read right now. Open the retailer search link instead.',
+  bcf: 'BCF prices could not be read right now. Open the retailer search link instead.',
+  rebel: 'Rebel Sport prices could not be read right now. Open the retailer search link instead.',
+  anaconda: 'Anaconda prices could not be read right now. Open the retailer search link instead.',
 };
 
 async function handleSearch(url: URL): Promise<Response> {
@@ -147,7 +177,14 @@ async function handleSearch(url: URL): Promise<Response> {
     const result = settled[index];
     retailers[id] =
       result.status === 'fulfilled'
-        ? { status: 'ok', items: result.value, searchUrl: directSearchUrl(id, rawQuery), checkedAt }
+        ? {
+            status: 'ok',
+            items: result.value,
+            searchUrl: directSearchUrl(id, rawQuery),
+            searchedFor: rawQuery,
+            matched: result.value.slice(0, 3).map((o) => o.title),
+            checkedAt,
+          }
         : failed(id, rawQuery, FAILED_TEXT[id], checkedAt);
   });
   for (const id of BLOCKED_SHOPS) {
