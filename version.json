@@ -1,12 +1,11 @@
 {
-  "version": "1.0.0",
-  "publishedAt": "2026-12-22T10:30:00.000Z",
+  "version": "1.1.0",
+  "publishedAt": "2026-12-22T22:10:07.749Z",
   "notes": [
-    "First release: live prices from JB Hi-Fi and The Good Guys.",
-    "Direct retailer links for Harvey Norman and Bing Lee, which block price reads.",
-    "Price-beat check for all four retailers using their published policies.",
-    "Bookmarks with saved price, notes and a compare screen.",
-    "Android APK, iPhone web app and update check."
+    "Live prices from Officeworks, Amazon AU and CeX, next to JB Hi-Fi and The Good Guys.",
+    "CeX second-hand prices show the grade (A, B or C) and are marked used. A used price is never treated as new.",
+    "More shops that block price reads (eBay AU, Kogan, Big W, Target, Mighty Ape, The Gamesmen) show a direct search link and accept a typed price.",
+    "Price-beat checks still cover only JB Hi-Fi, Harvey Norman, The Good Guys and Bing Lee."
   ],
   "androidUrl": "https://price-beat-2kgo6h.freebuff.site/price-beat.apk",
   "webUrl": "https://price-beat-2kgo6h.freebuff.site",
