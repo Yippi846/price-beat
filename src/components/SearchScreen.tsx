@@ -1,14 +1,14 @@
 import { formatAud, timeAgo } from '../lib/format';
 import { openExternal } from '../lib/native';
-import type { ProductGroup } from '../lib/offers';
-import { RETAILER_IDS, retailerName } from '../lib/policies';
-import type { RetailerId, SearchResponse } from '../lib/types';
+import { conditionLabel, type ProductGroup } from '../lib/offers';
+import { retailerName, SHOP_IDS } from '../lib/policies';
+import type { RetailerFetchResult, SearchResponse, ShopId } from '../lib/types';
 import { Icon } from './Icon';
 
 export interface LinkBlocked {
   reason: string;
   searchUrl: string;
-  retailer?: RetailerId;
+  retailer?: ShopId;
 }
 
 interface Props {
@@ -24,7 +24,7 @@ interface Props {
   linkBlocked: LinkBlocked | null;
 }
 
-const EXAMPLES = ['AirPods Pro 3', 'Sony WH-1000XM5', 'Hisense 55 inch TV'];
+const EXAMPLES = ['AirPods Pro 3', 'Sony WH-1000XM5', 'EA Sports FC 26'];
 
 export function SearchScreen({
   query,
@@ -38,19 +38,20 @@ export function SearchScreen({
   onOpenGroup,
   linkBlocked,
 }: Props) {
-  const blockedRetailers = response
-    ? RETAILER_IDS.map((id) => response.retailers[id]).filter((r) => r.status === 'blocked')
+  const results: Array<{ id: ShopId; result: RetailerFetchResult }> = response
+    ? SHOP_IDS.map((id) => ({ id, result: response.retailers[id] }))
     : [];
-  const unavailableRetailers = response
-    ? RETAILER_IDS.filter((id) => response.retailers[id].status === 'unavailable')
-    : [];
+  const blockedShops = results.filter((entry) => entry.result.status === 'blocked');
+  const unavailableShops = results.filter((entry) => entry.result.status === 'unavailable');
 
   return (
     <section className="stack" aria-label="Find prices">
       <div>
         <p className="eyebrow">Find a better price</p>
         <h1 className="page-title">What are you buying?</h1>
-        <p className="muted">Type a product name or model number. Paste a JB Hi-Fi or The Good Guys product link to check that exact item.</p>
+        <p className="muted">
+          Type a product name or model number. Paste a JB Hi-Fi, The Good Guys or CeX product link to check that exact item.
+        </p>
       </div>
 
       <form
@@ -125,78 +126,100 @@ export function SearchScreen({
           )}
 
           <div className="stack">
-            {groups.map((group) => (
-              <article key={group.key} className="card result-card">
-                <button type="button" className="result-top" onClick={() => onOpenGroup(group.key)}>
-                  {group.image ? (
-                    <img className="thumb" src={group.image} alt="" loading="lazy" />
-                  ) : (
-                    <span className="thumb thumb-fallback" aria-hidden="true">
-                      {group.title.slice(0, 1).toUpperCase()}
-                    </span>
-                  )}
-                  <span className="result-info">
-                    <span className="result-title">{group.title}</span>
-                    <span className="result-price">{formatAud(group.lowest)}</span>
-                    <span className="muted small">Lowest live price found</span>
-                  </span>
-                </button>
-
-                <div className="offer-lines">
-                  {group.offers.map((offer) => (
-                    <div className="offer-line" key={`${offer.retailer}-${offer.url}`}>
-                      <span>{retailerName(offer.retailer)}</span>
-                      <span>
-                        {formatAud(offer.price)}
-                        {offer.available === false && <span className="muted small"> · stock not shown</span>}
+            {groups.map((group) => {
+              const cheapest = group.offers[0];
+              const newBest = group.cheapestNew;
+              return (
+                <article key={group.key} className="card result-card">
+                  <button type="button" className="result-top" onClick={() => onOpenGroup(group.key)}>
+                    {group.image ? (
+                      <img className="thumb" src={group.image} alt="" loading="lazy" />
+                    ) : (
+                      <span className="thumb thumb-fallback" aria-hidden="true">
+                        {group.title.slice(0, 1).toUpperCase()}
                       </span>
-                    </div>
-                  ))}
-                </div>
+                    )}
+                    <span className="result-info">
+                      <span className="result-title">{group.title}</span>
+                      <span className="result-price">{formatAud(group.lowest)}</span>
+                      <span className="muted small">
+                        Lowest price found · {retailerName(cheapest.retailer)} ·{' '}
+                        <span className={cheapest.condition === 'used' ? 'cond-used' : ''}>{conditionLabel(cheapest)}</span>
+                      </span>
+                      {cheapest.condition === 'used' && newBest && (
+                        <span className="muted small">
+                          Cheapest new: {formatAud(newBest.price)} at {retailerName(newBest.retailer)}
+                        </span>
+                      )}
+                    </span>
+                  </button>
 
-                <button type="button" className="btn btn-block" onClick={() => onOpenGroup(group.key)}>
-                  Price beat check &amp; details
-                </button>
-              </article>
-            ))}
+                  <div className="offer-lines">
+                    {group.offers.map((offer) => (
+                      <div className="offer-line" key={`${offer.retailer}-${offer.url}`}>
+                        <span>
+                          {retailerName(offer.retailer)}
+                          <span className={offer.condition === 'used' ? 'cond-used' : 'muted'}>
+                            {' '}
+                            · {conditionLabel(offer)}
+                          </span>
+                        </span>
+                        <span className="offer-price">{formatAud(offer.price)}</span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <button type="button" className="btn btn-block" onClick={() => onOpenGroup(group.key)}>
+                    Price beat check &amp; details
+                  </button>
+                </article>
+              );
+            })}
           </div>
 
-          {unavailableRetailers.length > 0 && (
+          <p className="muted small" style={{ margin: 0 }}>
+            Live prices come from JB Hi-Fi, The Good Guys, Officeworks, Amazon AU and CeX. CeX sells second-hand goods, so its
+            prices show the grade and are marked used. A used price is not like-for-like with new stock. Price-beat checks
+            cover only JB Hi-Fi, Harvey Norman, The Good Guys and Bing Lee.
+          </p>
+
+          {unavailableShops.length > 0 && (
             <div className="notice">
-              {unavailableRetailers.map((id) => `Could not read ${retailerName(id)} prices right now.`).join(' ')} Use the retailer links below.
+              {unavailableShops.map(({ id, result }) => `${retailerName(id)} prices could not be read right now. ${result.reason ?? ''}`).join(' ')}
             </div>
           )}
 
-          {blockedRetailers.length > 0 && (
-            <div className="card stack">
-              <p className="eyebrow">Blocked retailers</p>
-              <p className="muted" style={{ margin: 0 }}>
-                These shops block automated price reads. Price Beat shows a direct search link instead of a guessed price.
+          {blockedShops.length > 0 && (
+            <details className="card blocked-card">
+              <summary>
+                Shops that block price reads ({blockedShops.length})
+              </summary>
+              <p className="muted small" style={{ margin: '8px 0 0' }}>
+                These shops block automated price reads. Price Beat shows a direct search link instead of a guessed price. Open the
+                link, then type the price you see on the product page to use it in the check.
               </p>
-              {RETAILER_IDS.filter((id) => response.retailers[id].status === 'blocked').map((id) => {
-                const result = response.retailers[id];
-                return (
-                  <div className="blocked-row" key={id}>
-                    <div>
-                      <strong>{retailerName(id)}</strong>
-                      <p className="muted small" style={{ margin: '2px 0 0' }}>
-                        {result.reason}
-                      </p>
-                    </div>
-                    <button type="button" className="btn btn-sm" onClick={() => void openExternal(result.searchUrl)}>
-                      <Icon name="open" size={18} />
-                      Search site
-                    </button>
+              {blockedShops.map(({ id, result }) => (
+                <div className="blocked-row" key={id}>
+                  <div>
+                    <strong>{retailerName(id)}</strong>
+                    <p className="muted small" style={{ margin: '2px 0 0' }}>
+                      {result.reason}
+                    </p>
                   </div>
-                );
-              })}
-            </div>
+                  <button type="button" className="btn btn-sm" onClick={() => void openExternal(result.searchUrl)}>
+                    <Icon name="open" size={18} />
+                    Search site
+                  </button>
+                </div>
+              ))}
+            </details>
           )}
         </>
       )}
 
       <p className="muted tiny footnote">
-        Live prices come from the retailer websites and can change at any time. Always check the price and stock on the retailer page before you buy.
+        Live prices come from the retailer websites and can change at any time. Always check the price, condition and stock on the
+        retailer page before you buy.
       </p>
     </section>
   );
