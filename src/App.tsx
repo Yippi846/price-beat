@@ -17,9 +17,9 @@ import {
 } from './lib/bookmarks';
 import { formatAud } from './lib/format';
 import { groupOffers, type ManualPrice } from './lib/offers';
-import { directSearchUrl, RETAILER_IDS } from './lib/policies';
+import { BLOCKED_SHOP_REASONS, BLOCKED_SHOP_TAIL, canRefreshPrice, directSearchUrl, retailerName, SHOP_IDS } from './lib/policies';
 import { titleKey } from './lib/similar';
-import type { Offer, RetailerFetchResult, RetailerId, SearchResponse } from './lib/types';
+import type { Offer, RetailerFetchResult, SearchResponse, ShopId } from './lib/types';
 import { APP_VERSION, applyUpdate, checkForUpdate, type UpdateInfo } from './lib/updates';
 
 const MANUAL_KEY = 'pricebeat.manual.v1';
@@ -79,7 +79,7 @@ export default function App() {
   );
 
   const liveOffers = useMemo<Offer[]>(
-    () => (response ? RETAILER_IDS.flatMap((id) => response.retailers[id].items) : []),
+    () => (response ? SHOP_IDS.flatMap((id) => response.retailers[id].items) : []),
     [response],
   );
   const groups = useMemo(() => groupOffers(liveOffers), [liveOffers]);
@@ -106,25 +106,19 @@ export default function App() {
         if (lookup.status === 'ok') {
           const offer = lookup.offer;
           const checkedAt = offer.checkedAt;
-          const blank = (id: RetailerId): RetailerFetchResult => ({
-            status: 'unavailable',
-            items: [],
-            searchUrl: directSearchUrl(id, offer.title),
-            reason: `Search ${id === 'jb' ? 'JB Hi-Fi' : id === 'tgg' ? 'The Good Guys' : id === 'hn' ? 'Harvey Norman' : 'Bing Lee'} for this item to compare its price.`,
-            checkedAt,
-          });
-          const hn = blank('hn');
-          hn.status = 'blocked';
-          hn.reason = 'Harvey Norman blocks automated price reads (bot check). Open the retailer search link and type the price you see.';
-          const bing = blank('bing');
-          bing.status = 'blocked';
-          bing.reason = 'Bing Lee blocks automated price reads (HTTP 403). Open the retailer search link and type the price you see.';
-          const retailers: Record<RetailerId, RetailerFetchResult> = {
-            jb: blank('jb'),
-            tgg: blank('tgg'),
-            hn,
-            bing,
-          };
+          const retailers = {} as Record<ShopId, RetailerFetchResult>;
+          for (const id of SHOP_IDS) {
+            const blockedReason = BLOCKED_SHOP_REASONS[id];
+            retailers[id] = {
+              status: blockedReason ? 'blocked' : 'unavailable',
+              items: [],
+              searchUrl: directSearchUrl(id, offer.title),
+              reason: blockedReason
+                ? `${blockedReason} ${BLOCKED_SHOP_TAIL}`
+                : `Search ${retailerName(id)} for this item to compare its price.`,
+              checkedAt,
+            };
+          }
           retailers[offer.retailer] = {
             status: 'ok',
             items: [offer],
@@ -149,7 +143,7 @@ export default function App() {
     }
   };
 
-  const setManualPrice = (key: string, retailer: RetailerId, price: number | null) => {
+  const setManualPrice = (key: string, retailer: ShopId, price: number | null) => {
     setManualPrices((prev) => {
       const next = { ...prev };
       const mapKey = `${key}|${retailer}`;
@@ -212,7 +206,7 @@ export default function App() {
 
   const refreshAll = async () => {
     for (const bookmark of bookmarks) {
-      await refreshBookmark(bookmark);
+      if (canRefreshPrice(bookmark.retailer)) await refreshBookmark(bookmark);
     }
   };
 
