@@ -35,6 +35,21 @@ const SOURCES: Array<{ name: string; status: string; detail: string }> = [
     detail: 'Second-hand and new prices are read from CeX Australia (au.webuy.com). Each CeX price shows its grade (A, B or C). CeX sells second-hand goods, so a used price is marked used and is never treated as new. Not a price-beat target.',
   },
   {
+    name: 'BCF',
+    status: 'Live price',
+    detail: 'Product search prices are read from bcf.com.au. Price-beat target: BCF matches an identical in-stock product from an Australian competitor (price match, no percentage).',
+  },
+  {
+    name: 'Rebel Sport',
+    status: 'Live price',
+    detail: 'Product search prices are read from rebelsport.com.au. Price-beat target: Rebel matches an identical in-stock product from an Australian retailer (price match, no percentage).',
+  },
+  {
+    name: 'Anaconda',
+    status: 'Live price',
+    detail: 'Product search prices are read from anacondastores.com. Price-beat target: Anaconda beats a competitor price by 10% on an identical in-stock product, in store and before you buy.',
+  },
+  {
     name: 'Harvey Norman',
     status: 'Blocked',
     detail: 'Harvey Norman blocks automated price reads with a bot check. Price-beat target. Price Beat shows a direct search link and lets you type the price you see.',
@@ -144,10 +159,13 @@ export function InfoScreen({ onCheckUpdate, checking }: Props) {
             What each retailer publishes
           </h2>
           <p className="muted small">
-            Price-beat checks cover only these four retailers: JB Hi-Fi, Harvey Norman, The Good Guys and Bing Lee. Read from each retailer's public policy page on 22 December 2026. None of these four retailers publishes a fixed percentage they beat by. They match the lower price, except The Good Guys which says it will beat it but publishes no percentage.
+            Price-beat checks cover only retailers whose own published policy has a price-beat or price-match claim. Each policy below was read from the retailer's public page on its read date (22 December 2026 for all seven). Terms can change at any time: check the policy page before you claim. The app never invents a percentage or a rule.
           </p>
           <p className="muted small">
-            CeX and the other shops are for finding cheaper prices. They are not price-beat targets. CeX sells second-hand goods: used prices show the grade and are not like-for-like with new stock.
+            JB Hi-Fi, Harvey Norman, Bing Lee, BCF and Rebel Sport match the lower price (no percentage). The Good Guys says it will beat a lower price but publishes no fixed percentage. Anaconda publishes a 10% Lowest Price Guarantee: it beats the competitor's final price by 10%, in store and before you buy only.
+          </p>
+          <p className="muted small">
+            Officeworks, Amazon AU and CeX have no price-beat policy, so they are for finding cheaper prices only. CeX sells second-hand goods: used prices show the grade and are not like-for-like with new stock.
           </p>
         </div>
 
@@ -208,7 +226,7 @@ export function InfoScreen({ onCheckUpdate, checking }: Props) {
           <h3 className="card-title">A guide, not a guarantee</h3>
         </div>
         <p className="muted small" style={{ margin: 0 }}>
-          Retailers decide each price-beat claim. They can say no if the product is not identical, not in stock, or excluded by their terms. Price Beat does not add a percentage that a retailer does not publish. Example figures in tests are only examples, not real prices.
+          Retailers decide each price-beat claim. They can say no if the product is not identical, not in stock, or excluded by their terms. Price Beat does not add a percentage that a retailer does not publish. Each policy shows the date it was read; retailer terms can change, so check the policy page before you claim. Example figures in tests are only examples, not real prices.
         </p>
       </div>
     </section>
