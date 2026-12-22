@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { formatAud, parsePrice, timeAgo } from '../lib/format';
 import { openExternal } from '../lib/native';
 import { brandOf, conditionLabel, isUsed, offersForGroup, type ManualPrice, type ProductGroup } from '../lib/offers';
-import { directSearchUrl, retailerName, SHOPS, SHOP_IDS } from '../lib/policies';
+import { directSearchUrl, RETAILER_IDS, retailerName, SHOPS, SHOP_IDS } from '../lib/policies';
 import { findCheaperSimilar } from '../lib/similar';
 import type { Offer, RetailerFetchResult, ShopId } from '../lib/types';
 import { Icon } from './Icon';
@@ -251,9 +251,9 @@ export function ProductDetail({
           </div>
         </div>
         <p className="muted small" style={{ margin: 0 }}>
-          Live prices from JB Hi-Fi, The Good Guys, Officeworks, Amazon AU and CeX are below. Where a shop blocks price reads,
-          open its link and type the price you see. CeX sells second-hand goods: used prices show the grade and are never treated
-          as new.
+          Live prices from {SHOP_IDS.filter((id) => SHOPS[id].live).map(retailerName).join(', ')} are below. Where a shop blocks
+          price reads, open its link and type the price you see. CeX sells second-hand goods: used prices show the grade and are
+          never treated as new.
         </p>
       </div>
 
@@ -346,8 +346,9 @@ export function ProductDetail({
       </div>
 
       <p className="muted tiny footnote">
-        Price-beat checks use the published policies of JB Hi-Fi, Harvey Norman, The Good Guys and Bing Lee only. CeX, Officeworks
-        and Amazon AU are here to help you find a cheaper price.
+        Price-beat checks use the published policies of {RETAILER_IDS.map(retailerName).join(', ')} only. CeX, Officeworks and
+        Amazon AU are here to help you find a cheaper price only. Policy terms can change: check the policy page before you
+        claim. Each policy shows the date it was read.
       </p>
     </section>
   );
