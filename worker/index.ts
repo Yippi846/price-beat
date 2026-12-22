@@ -1,28 +1,28 @@
 /**
- * Price Beat API worker (Cloudflare Worker, single file).
+ * Price Beat API worker (Cloudflare Worker).
  *
- * Live price sources:
- *  - JB Hi-Fi: Shopify product search suggest JSON and product .js JSON.
- *  - The Good Guys: server-rendered search page product cards and product JSON-LD.
+ * Live price sources (see the shop modules):
+ *  - JB Hi-Fi (jb.ts)
+ *  - The Good Guys (tgg.ts)
+ *  - Officeworks (officeworks.ts)
+ *  - Amazon AU (amazon.ts)
+ *  - CeX Australia (cex.ts): second-hand grades (A, B, C) and new stock.
  * Blocked sources (plainly reported, with a direct search link):
- *  - Harvey Norman: bot challenge page.
- *  - Bing Lee: HTTP 403 bot protection.
+ *  - Harvey Norman, Bing Lee, eBay AU, Kogan, Big W, Target, Mighty Ape,
+ *    The Gamesmen.
  *
  * Prices are cached in memory for a short time. Every reply includes the time
  * the price was checked. No price is ever invented.
  */
+import { CACHE_TTL_MS, fetchWithTimeout, UA, type Offer, type ShopId } from './shared.js';
+import { fetchJB, parseJBProduct } from './jb.js';
+import { fetchTGG, parseTGGProduct } from './tgg.js';
+import { fetchOfficeworks } from './officeworks.js';
+import { fetchAmazon } from './amazon.js';
+import { fetchCeX, parseCeXHit, queryCeX } from './cex.js';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
-}
-
-interface Offer {
-  retailer: 'jb' | 'tgg' | 'hn' | 'bing';
-  title: string;
-  price: number;
-  url: string;
-  image?: string;
-  available?: boolean;
 }
 
 interface RetailerResult {
@@ -33,11 +33,21 @@ interface RetailerResult {
   checkedAt: string;
 }
 
-const UA =
-  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
-const FETCH_TIMEOUT_MS = 9000;
-const CACHE_TTL_MS = 10 * 60 * 1000;
-const MAX_RESULTS = 10;
+/** Shops that returned ok on the last live probe. Others are reported blocked. */
+const LIVE_SHOPS: Array<'jb' | 'tgg' | 'officeworks' | 'amazon' | 'cex'> = ['jb', 'tgg', 'officeworks', 'amazon', 'cex'];
+
+const BLOCKED_REASONS: Record<string, string> = {
+  hn: 'Harvey Norman blocks automated price reads (bot check). Open the search link and type the price you see.',
+  bing: 'Bing Lee blocks automated price reads (HTTP 403). Open the search link and type the price you see.',
+  ebay: 'eBay AU blocks automated price reads (HTTP 403). Open the search link and type the price you see.',
+  kogan: 'Kogan blocks automated price reads (HTTP 403). Open the search link and type the price you see.',
+  bigw: 'Big W does not answer automated price reads. Open the search link and type the price you see.',
+  target: 'Target blocks automated price reads (HTTP 429). Open the search link and type the price you see.',
+  mightyape: 'Mighty Ape blocks automated price reads (HTTP 403). Open the search link and type the price you see.',
+  gamesmen: 'The Gamesmen does not answer automated price reads. Open the search link and type the price you see.',
+};
+
+const BLOCKED_SHOPS = Object.keys(BLOCKED_REASONS) as ShopId[];
 
 const searchCache = new Map<string, { expires: number; body: SearchBody }>();
 const productCache = new Map<string, { expires: number; body: unknown }>();
@@ -59,42 +69,6 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-function round(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
-}
-
-function cleanText(value: string): string {
-  return value
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;|\u00a0/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_m, dec: string) => String.fromCodePoint(Number.parseInt(dec, 10)))
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function absoluteUrl(value: string | undefined, base: string): string | undefined {
-  if (!value) return undefined;
-  const trimmed = value.trim();
-  if (!trimmed) return undefined;
-  if (trimmed.startsWith('//')) return `https:${trimmed}`;
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed;
-  try {
-    return new URL(trimmed, base).toString();
-  } catch {
-    return undefined;
-  }
-}
-
-async function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
-  return fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-}
-
 function directSearchUrl(retailer: string, query: string): string {
   const q = encodeURIComponent(query.trim());
   switch (retailer) {
@@ -106,211 +80,27 @@ function directSearchUrl(retailer: string, query: string): string {
       return `https://www.harveynorman.com.au/catalogsearch/result/?q=${q}`;
     case 'bing':
       return `https://www.binglee.com.au/search?q=${q}`;
+    case 'officeworks':
+      return `https://www.officeworks.com.au/shop/officeworks/search?q=${q}`;
+    case 'amazon':
+      return `https://www.amazon.com.au/s/?k=${q}`;
+    case 'cex':
+      return `https://au.webuy.com/search?stext=${q}`;
+    case 'ebay':
+      return `https://www.ebay.com.au/sch/i.html?_nkw=${q}`;
+    case 'kogan':
+      return `https://www.kogan.com/au/search/?q=${q}`;
+    case 'bigw':
+      return `https://www.bigw.com.au/search?q=${q}`;
+    case 'target':
+      return `https://www.target.com.au/search?query=${q}`;
+    case 'mightyape':
+      return `https://www.mightyape.com.au/search?q=${q}`;
+    case 'gamesmen':
+      return `https://www.thegamesmen.com.au/catalogsearch/result/?q=${q}`;
     default:
       return `https://www.google.com/search?q=${q}`;
   }
-}
-
-/* ----------------------------- JB Hi-Fi ----------------------------- */
-
-async function fetchJB(query: string): Promise<Offer[]> {
-  const url =
-    `https://www.jbhifi.com.au/search/suggest.json?q=${encodeURIComponent(query)}` +
-    '&resources%5Btype%5D=product&resources%5Blimit%5D=10';
-  const res = await fetchWithTimeout(url, {
-    headers: { Accept: 'application/json', 'User-Agent': UA, 'Accept-Language': 'en-AU,en;q=0.9' },
-  });
-  if (!res.ok) throw new Error(`JB Hi-Fi returned HTTP ${res.status}`);
-  const data = (await res.json()) as {
-    resources?: { results?: { products?: Array<Record<string, unknown>> } };
-  };
-  const products = data.resources?.results?.products;
-  if (!Array.isArray(products)) throw new Error('JB Hi-Fi gave an unexpected reply');
-  const offers: Offer[] = [];
-  const seenTitles = new Set<string>();
-  for (const p of products) {
-    const title = cleanText(String(p.title ?? ''));
-    const price = round(Number(p.price));
-    const handle = typeof p.handle === 'string' ? p.handle : '';
-    if (!title || !handle || !Number.isFinite(price) || price <= 0) continue;
-    const titleId = title.toLowerCase();
-    if (seenTitles.has(titleId)) continue;
-    const featured = p.featured_image as { url?: string } | undefined;
-    const image = absoluteUrl(featured?.url ?? (typeof p.image === 'string' ? p.image : undefined), 'https://www.jbhifi.com.au');
-    offers.push({
-      retailer: 'jb',
-      title,
-      price,
-      url: `https://www.jbhifi.com.au/products/${handle}`,
-      image,
-      available: Boolean(p.available),
-    });
-    seenTitles.add(titleId);
-    if (offers.length >= MAX_RESULTS) break;
-  }
-  return offers;
-}
-
-function parseJBProduct(data: Record<string, unknown>): Offer | null {
-  const title = cleanText(String(data.title ?? ''));
-  const rawPrice = Number(data.price);
-  // Shopify product .js returns the price in cents (for example 31800 = $318.00).
-  const price = round(rawPrice / 100);
-  const handle = typeof data.handle === 'string' ? data.handle : '';
-  if (!title || !Number.isFinite(price) || price <= 0) return null;
-  const featured = data.featured_image as { url?: string } | string | undefined;
-  const image =
-    typeof featured === 'string'
-      ? absoluteUrl(featured, 'https://www.jbhifi.com.au')
-      : absoluteUrl(featured?.url, 'https://www.jbhifi.com.au');
-  return {
-    retailer: 'jb',
-    title,
-    price,
-    url: `https://www.jbhifi.com.au/products/${handle}`,
-    image,
-    available: Boolean(data.available),
-  };
-}
-
-/* --------------------------- The Good Guys --------------------------- */
-
-function attr(tag: string, name: string): string | undefined {
-  const match = tag.match(new RegExp(`${name}="([^"]*)"`));
-  return match ? match[1] : undefined;
-}
-
-export function parseTGGSearch(html: string): Offer[] {
-  const offers: Offer[] = [];
-  const seen = new Set<string>();
-  const cardPattern = /<article[^>]*data-testid="product-card"[^>]*>/g;
-  let match: RegExpExecArray | null;
-  while ((match = cardPattern.exec(html)) !== null) {
-    const tag = match[0];
-    const title = cleanText(attr(tag, 'data-cnstrc-item-name') ?? '');
-    const price = round(Number(attr(tag, 'data-cnstrc-item-price')));
-    if (!title || !Number.isFinite(price) || price <= 0) continue;
-    const cardStart = match.index + tag.length;
-    const nextCard = html.indexOf('<article', cardStart);
-    const cardEnd = nextCard === -1 ? html.length : Math.min(nextCard, cardStart + 30000);
-    const chunk = html.slice(cardStart, cardEnd);
-    const hrefMatch = chunk.match(/<a[^>]*href="([^"]+)"/);
-    const href = hrefMatch ? hrefMatch[1] : '';
-    if (!href || href.startsWith('#')) continue;
-    const url = absoluteUrl(href, 'https://www.thegoodguys.com.au');
-    if (!url) continue;
-    let cleanUrl = url;
-    try {
-      const parsed = new URL(url);
-      cleanUrl = `${parsed.origin}${parsed.pathname}`;
-    } catch {
-      // Keep the original URL.
-    }
-    if (seen.has(cleanUrl)) continue;
-    const imgMatch = chunk.match(/<img[^>]*?(?:src|data-src)="([^"]+)"/);
-    const image = absoluteUrl(imgMatch?.[1], 'https://www.thegoodguys.com.au');
-    const outOfStock = /out of stock|sold out/i.test(chunk.slice(0, 1800));
-    seen.add(cleanUrl);
-    offers.push({ retailer: 'tgg', title, price, url: cleanUrl, image, available: !outOfStock });
-    if (offers.length >= MAX_RESULTS) break;
-  }
-  return offers;
-}
-
-async function fetchTGG(query: string): Promise<Offer[]> {
-  const url = `https://www.thegoodguys.com.au/search?q=${encodeURIComponent(query)}`;
-  const res = await fetchWithTimeout(url, {
-    headers: { Accept: 'text/html,application/xhtml+xml', 'User-Agent': UA, 'Accept-Language': 'en-AU,en;q=0.9' },
-  });
-  if (!res.ok) throw new Error(`The Good Guys returned HTTP ${res.status}`);
-  const html = await res.text();
-  if (html.length < 5000 || /name="robots" content="noindex/i.test(html.slice(0, 600))) {
-    throw new Error('The Good Guys showed a bot check');
-  }
-  const offers = parseTGGSearch(html);
-  if (offers.length === 0 && !/no results|0 results|did not match/i.test(html)) {
-    throw new Error('The Good Guys page layout could not be read');
-  }
-  return offers;
-}
-
-function findProductNode(value: unknown): Record<string, unknown> | null {
-  if (!value) return null;
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      const found = findProductNode(item);
-      if (found) return found;
-    }
-    return null;
-  }
-  if (typeof value !== 'object') return null;
-  const node = value as Record<string, unknown>;
-  const type = node['@type'];
-  const isProduct = type === 'Product' || (Array.isArray(type) && type.includes('Product'));
-  if (isProduct) return node;
-  if (Array.isArray(node['@graph'])) return findProductNode(node['@graph']);
-  return null;
-}
-
-export function parseTGGProduct(html: string, pageUrl: string): Offer | null {
-  const scriptPattern = /<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi;
-  let match: RegExpExecArray | null;
-  while ((match = scriptPattern.exec(html)) !== null) {
-    try {
-      const parsed: unknown = JSON.parse(match[1].trim());
-      const node = findProductNode(parsed);
-      if (!node) continue;
-      const title = cleanText(String(node.name ?? ''));
-      const offersRaw = node.offers;
-      const offersList = Array.isArray(offersRaw) ? offersRaw : offersRaw ? [offersRaw] : [];
-      for (const entry of offersList) {
-        const offer = entry as Record<string, unknown>;
-        const price = round(Number(offer.price ?? offer.lowPrice));
-        if (!title || !Number.isFinite(price) || price <= 0) continue;
-        const availability = String(offer.availability ?? '');
-        const images = node.image;
-        const firstImage = Array.isArray(images)
-          ? typeof images[0] === 'string'
-            ? images[0]
-            : (images[0] as { url?: string } | undefined)?.url
-          : typeof images === 'string'
-            ? images
-            : undefined;
-        let cleanUrl = pageUrl;
-        try {
-          const parsedUrl = new URL(pageUrl);
-          cleanUrl = `${parsedUrl.origin}${parsedUrl.pathname}`;
-        } catch {
-          // Keep pageUrl.
-        }
-        return {
-          retailer: 'tgg',
-          title,
-          price,
-          url: cleanUrl,
-          image: absoluteUrl(firstImage, 'https://www.thegoodguys.com.au'),
-          available: availability ? /InStock/i.test(availability) : undefined,
-        };
-      }
-    } catch {
-      // Skip bad JSON-LD blocks.
-    }
-  }
-  const priceAttr = html.match(/data-cnstrc-item-price="([^"]+)"/);
-  const nameAttr = html.match(/data-cnstrc-item-name="([^"]+)"/);
-  if (priceAttr && nameAttr) {
-    const price = round(Number(priceAttr[1]));
-    if (Number.isFinite(price) && price > 0) {
-      return {
-        retailer: 'tgg',
-        title: cleanText(nameAttr[1]),
-        price,
-        url: pageUrl,
-        available: true,
-      };
-    }
-  }
-  return null;
 }
 
 /* ------------------------------ Handlers ------------------------------ */
@@ -319,9 +109,25 @@ function failed(retailer: string, query: string, reason: string, checkedAt: stri
   return { status: 'unavailable', items: [], searchUrl: directSearchUrl(retailer, query), reason, checkedAt };
 }
 
-function blocked(retailer: 'hn' | 'bing', query: string, reason: string, checkedAt: string): RetailerResult {
+function blocked(retailer: string, query: string, reason: string, checkedAt: string): RetailerResult {
   return { status: 'blocked', items: [], searchUrl: directSearchUrl(retailer, query), reason, checkedAt };
 }
+
+const FETCHERS: Record<(typeof LIVE_SHOPS)[number], (query: string) => Promise<Offer[]>> = {
+  jb: fetchJB,
+  tgg: fetchTGG,
+  officeworks: fetchOfficeworks,
+  amazon: fetchAmazon,
+  cex: fetchCeX,
+};
+
+const FAILED_TEXT: Record<(typeof LIVE_SHOPS)[number], string> = {
+  jb: 'JB Hi-Fi prices could not be read right now. Open the retailer search link instead.',
+  tgg: 'The Good Guys prices could not be read right now. Open the retailer search link instead.',
+  officeworks: 'Officeworks prices could not be read right now. Open the retailer search link instead.',
+  amazon: 'Amazon AU prices could not be read right now. Open the retailer search link instead.',
+  cex: 'CeX prices could not be read right now. Open the retailer search link instead.',
+};
 
 async function handleSearch(url: URL): Promise<Response> {
   const rawQuery = (url.searchParams.get('q') ?? '').trim();
@@ -335,28 +141,20 @@ async function handleSearch(url: URL): Promise<Response> {
   }
 
   const checkedAt = new Date().toISOString();
-  const [jbResult, tggResult] = await Promise.allSettled([fetchJB(rawQuery), fetchTGG(rawQuery)]);
+  const settled = await Promise.allSettled(LIVE_SHOPS.map((id) => FETCHERS[id](rawQuery)));
+  const retailers: Record<string, RetailerResult> = {};
+  LIVE_SHOPS.forEach((id, index) => {
+    const result = settled[index];
+    retailers[id] =
+      result.status === 'fulfilled'
+        ? { status: 'ok', items: result.value, searchUrl: directSearchUrl(id, rawQuery), checkedAt }
+        : failed(id, rawQuery, FAILED_TEXT[id], checkedAt);
+  });
+  for (const id of BLOCKED_SHOPS) {
+    retailers[id] = blocked(id, rawQuery, BLOCKED_REASONS[id], checkedAt);
+  }
 
-  const jb: RetailerResult =
-    jbResult.status === 'fulfilled'
-      ? { status: 'ok', items: jbResult.value, searchUrl: directSearchUrl('jb', rawQuery), checkedAt }
-      : failed('jb', rawQuery, 'JB Hi-Fi prices could not be read right now. Open the retailer search link instead.', checkedAt);
-
-  const tgg: RetailerResult =
-    tggResult.status === 'fulfilled'
-      ? { status: 'ok', items: tggResult.value, searchUrl: directSearchUrl('tgg', rawQuery), checkedAt }
-      : failed('tgg', rawQuery, 'The Good Guys prices could not be read right now. Open the retailer search link instead.', checkedAt);
-
-  const body: SearchBody = {
-    query: rawQuery,
-    checkedAt,
-    retailers: {
-      jb,
-      tgg,
-      hn: blocked('hn', rawQuery, 'Harvey Norman blocks automated price reads (bot check). Open the retailer search link.', checkedAt),
-      bing: blocked('bing', rawQuery, 'Bing Lee blocks automated price reads (HTTP 403). Open the retailer search link.', checkedAt),
-    },
-  };
+  const body: SearchBody = { query: rawQuery, checkedAt, retailers };
 
   searchCache.set(cacheKey, { expires: Date.now() + CACHE_TTL_MS, body });
   if (searchCache.size > 200) {
@@ -442,6 +240,30 @@ async function handleProduct(url: URL): Promise<Response> {
     }
   }
 
+  if (host === 'webuy.com' || host.endsWith('.webuy.com')) {
+    const boxId = parsed.searchParams.get('id') ?? parsed.searchParams.get('boxId') ?? '';
+    if (!boxId) {
+      return json({ error: 'That CeX link is not a product page. Open the product page and copy the link again.' }, 400);
+    }
+    try {
+      const hits = await queryCeX({ query: boxId, hitsPerPage: 5 });
+      const hit = hits.find((h) => String(h.boxId ?? '') === boxId) ?? hits[0];
+      const offer = hit ? parseCeXHit(hit) : null;
+      if (!offer) throw new Error('No price in reply');
+      const body = { status: 'ok', checkedAt, offer };
+      productCache.set(raw, { expires: Date.now() + CACHE_TTL_MS, body });
+      return json(body);
+    } catch {
+      return json({
+        status: 'unavailable',
+        retailer: 'cex',
+        reason: 'CeX product price could not be read right now. Open the product link instead.',
+        searchUrl: raw,
+        checkedAt,
+      });
+    }
+  }
+
   if (host === 'harveynorman.com.au' || host.endsWith('.harveynorman.com.au')) {
     return json({
       status: 'blocked',
@@ -464,7 +286,8 @@ async function handleProduct(url: URL): Promise<Response> {
 
   return json(
     {
-      error: 'That shop is not supported for link lookups. Paste a JB Hi-Fi or The Good Guys product link, or type the product name or model number.',
+      error:
+        'That shop is not supported for link lookups. Paste a JB Hi-Fi, The Good Guys or CeX product link, or type the product name or model number.',
     },
     400,
   );
