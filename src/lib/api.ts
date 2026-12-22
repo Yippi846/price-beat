@@ -1,6 +1,6 @@
 import { isNativePlatform } from './native';
-import { directSearchUrl, RETAILER_IDS } from './policies';
-import type { Offer, ProductLookup, RetailerFetchResult, RetailerId, SearchResponse } from './types';
+import { directSearchUrl, SHOP_IDS } from './policies';
+import type { Offer, ProductLookup, RetailerFetchResult, ShopId, SearchResponse } from './types';
 
 /** The Android and iPhone apps run from a local web server, so API calls go to the deployed site. */
 const API_BASE = isNativePlatform() ? 'https://price-beat-2kgo6h.freebuff.site' : '';
@@ -15,7 +15,7 @@ interface RawRetailerResult {
 interface RawSearchResponse {
   query: string;
   checkedAt: string;
-  retailers: Partial<Record<RetailerId, RawRetailerResult>>;
+  retailers: Partial<Record<ShopId, RawRetailerResult>>;
 }
 
 function errorMessage(data: unknown, fallback: string): string {
@@ -42,9 +42,9 @@ export async function searchPrices(query: string): Promise<SearchResponse> {
   }
   const raw = data as RawSearchResponse;
   const checkedAt = raw.checkedAt || new Date().toISOString();
-  const retailers = {} as Record<RetailerId, RetailerFetchResult>;
+  const retailers = {} as Record<ShopId, RetailerFetchResult>;
 
-  for (const id of RETAILER_IDS) {
+  for (const id of SHOP_IDS) {
     const source = raw.retailers?.[id];
     if (!source) {
       retailers[id] = {
@@ -87,7 +87,7 @@ export async function lookupProduct(url: string): Promise<ProductLookup> {
   const payload = data as {
     status: ProductLookup['status'];
     offer?: Omit<Offer, 'source' | 'checkedAt'>;
-    retailer?: RetailerId;
+    retailer?: ShopId;
     reason?: string;
     searchUrl?: string;
     checkedAt?: string;
