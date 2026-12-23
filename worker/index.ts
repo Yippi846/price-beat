@@ -25,6 +25,7 @@ import { fetchCeX, parseCeXHit, queryCeX } from './cex.js';
 import { fetchBCF } from './bcf.js';
 import { fetchRebel } from './rebel.js';
 import { fetchAnaconda } from './anaconda.js';
+import { filterOffers } from './match.js';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -39,6 +40,8 @@ interface RetailerResult {
   searchedFor: string;
   /** Product titles this shop matched, in order (up to 3). */
   matched: string[];
+  /** Shop results dropped because the title did not really match the search. */
+  dropped?: number;
   checkedAt: string;
 }
 
@@ -130,11 +133,11 @@ function directSearchUrl(retailer: string, query: string): string {
 /* ------------------------------ Handlers ------------------------------ */
 
 function failed(retailer: string, query: string, reason: string, checkedAt: string): RetailerResult {
-  return { status: 'unavailable', items: [], searchUrl: directSearchUrl(retailer, query), reason, searchedFor: query, matched: [], checkedAt };
+  return { status: 'unavailable', items: [], searchUrl: directSearchUrl(retailer, query), reason, searchedFor: query, matched: [], dropped: 0, checkedAt };
 }
 
 function blocked(retailer: string, query: string, reason: string, checkedAt: string): RetailerResult {
-  return { status: 'blocked', items: [], searchUrl: directSearchUrl(retailer, query), reason, searchedFor: query, matched: [], checkedAt };
+  return { status: 'blocked', items: [], searchUrl: directSearchUrl(retailer, query), reason, searchedFor: query, matched: [], dropped: 0, checkedAt };
 }
 
 const FETCHERS: Record<(typeof LIVE_SHOPS)[number], (query: string) => Promise<Offer[]>> = {
@@ -175,17 +178,22 @@ async function handleSearch(url: URL): Promise<Response> {
   const retailers: Record<string, RetailerResult> = {};
   LIVE_SHOPS.forEach((id, index) => {
     const result = settled[index];
-    retailers[id] =
-      result.status === 'fulfilled'
-        ? {
-            status: 'ok',
-            items: result.value,
-            searchUrl: directSearchUrl(id, rawQuery),
-            searchedFor: rawQuery,
-            matched: result.value.slice(0, 3).map((o) => o.title),
-            checkedAt,
-          }
-        : failed(id, rawQuery, FAILED_TEXT[id], checkedAt);
+    if (result.status === 'fulfilled') {
+      // Keep only products whose title really matches the search. Shop
+      // suggestions such as "Macpac" for "MacBook" are dropped here.
+      const { items, dropped } = filterOffers(rawQuery, result.value);
+      retailers[id] = {
+        status: 'ok',
+        items,
+        searchUrl: directSearchUrl(id, rawQuery),
+        searchedFor: rawQuery,
+        matched: items.slice(0, 3).map((o) => o.title),
+        dropped,
+        checkedAt,
+      };
+    } else {
+      retailers[id] = failed(id, rawQuery, FAILED_TEXT[id], checkedAt);
+    }
   });
   for (const id of BLOCKED_SHOPS) {
     retailers[id] = blocked(id, rawQuery, BLOCKED_REASONS[id], checkedAt);
