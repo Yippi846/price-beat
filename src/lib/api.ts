@@ -12,6 +12,7 @@ interface RawRetailerResult {
   reason?: string;
   searchedFor?: string;
   matched?: string[];
+  dropped?: number;
 }
 
 interface RawSearchResponse {
@@ -70,6 +71,7 @@ export async function searchPrices(query: string): Promise<SearchResponse> {
       reason: source.reason,
       searchedFor: source.searchedFor || query,
       matched: Array.isArray(source.matched) ? source.matched : [],
+      dropped: typeof source.dropped === 'number' ? source.dropped : 0,
       checkedAt,
     };
   }

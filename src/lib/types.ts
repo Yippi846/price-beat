@@ -44,6 +44,8 @@ export interface RetailerFetchResult {
   searchedFor?: string;
   /** Product titles this shop matched, in order (up to 3). */
   matched?: string[];
+  /** Shop results dropped because the title did not really match the search. */
+  dropped?: number;
   checkedAt: string;
 }
 
