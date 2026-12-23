@@ -12,7 +12,8 @@
     { "name": "srg.js", "type": "esm", "path": "worker-dist/srg.js" },
     { "name": "bcf.js", "type": "esm", "path": "worker-dist/bcf.js" },
     { "name": "rebel.js", "type": "esm", "path": "worker-dist/rebel.js" },
-    { "name": "anaconda.js", "type": "esm", "path": "worker-dist/anaconda.js" }
+    { "name": "anaconda.js", "type": "esm", "path": "worker-dist/anaconda.js" },
+    { "name": "match.js", "type": "esm", "path": "worker-dist/match.js" }
   ],
   "assetsDirectory": "dist",
   "spa": true

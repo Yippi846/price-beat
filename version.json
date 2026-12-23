@@ -1,11 +1,10 @@
 {
-  "version": "1.2.0",
-  "publishedAt": "2026-12-22T22:46:59.069Z",
+  "version": "1.3.0",
+  "publishedAt": "2026-12-23T11:28:55.414Z",
   "notes": [
-    "See what was searched at each shop in a new 'What we searched' area under the results.",
-    "Live prices from BCF, Rebel Sport and Anaconda join JB Hi-Fi, The Good Guys, Officeworks, Amazon AU and CeX.",
-    "BCF, Rebel Sport and Anaconda are price-beat targets using their own published policies. Anaconda publishes a 10% beat (in store, before you buy).",
-    "Each policy shows the date it was read. Terms can change: check the policy page before you claim."
+    "Stricter search matching: a product shows only when its title has every word you typed. Searching MacBook no longer shows Macpac camping gear.",
+    "'What we searched' now says when a shop returned unrelated items and none were shown.",
+    "Small typing mistakes are allowed (one wrong letter on words of 5+ letters), but a typo never matches a different brand."
   ],
   "androidUrl": "https://price-beat-2kgo6h.freebuff.site/price-beat.apk",
   "webUrl": "https://price-beat-2kgo6h.freebuff.site",
