@@ -21,6 +21,7 @@ It is a website, an installable web app (PWA) for iPhone, and an Android APK. Bo
 
 - **Find**: search by product name or model number, or paste a JB Hi-Fi, The Good Guys or CeX product link.
 - **What we searched**: under the results, a short "What we searched" area shows the search term sent to every shop and the product titles each live shop matched it to, so you can see why a shop returned nothing or a different item.
+- **Strict matching**: a product shows only when its title has every word you typed, as a whole word or a clear form (plural, model code like XM5 in WH-1000XM5). One wrong letter on a word of 5+ letters is allowed, but a typo never matches a different brand. Searching "MacBook" does not show Macpac camping gear. "What we searched" says when a shop returned unrelated items and none were shown.
 - **Cheapest across shops**: results and bookmarks show the lowest price found, the shop name, new or used condition (with the CeX grade) and the product link. When the lowest price is a used CeX item, the result also shows the cheapest new price. Used prices are never compared as if they were new.
 - **Cheaper or similar**: lists cheaper results that look like the same model, an older or standard model, or a close equivalent. Matching is by name only, so every suggestion says "check specs".
 - **Price-beat check**: pick a price-beat target (JB Hi-Fi, The Good Guys, Harvey Norman, Bing Lee, BCF, Rebel Sport or Anaconda), enter the cheaper price (and delivery if the competitor charges it), and see the price you would pay, the saving, the steps to claim, the conditions and the exclusions. Officeworks, Amazon AU and CeX have no price-beat policy, so they are for finding cheaper prices only. Only a percentage a retailer publishes is applied (Anaconda: 10%).
@@ -55,7 +56,7 @@ More limits:
 - Prices are read by a small price service and cached in memory for up to 10 minutes. Every result shows when the price was last checked.
 - The app never makes up a price. If a shop cannot be read, the app says so and links to the shop.
 - Amazon AU and Anaconda can show a bot check or an empty page under load. The app then reports that shop as unavailable for that search instead of guessing.
-- BCF, Rebel Sport and Anaconda can return unrelated items for a search with no close match. "What we searched" shows the titles each shop returned.
+- BCF, Rebel Sport and Anaconda can return unrelated items for a search with no close match. The strict matcher drops them, and "What we searched" says how many unrelated items were dropped.
 - Shop pages are large (1 MB or more). If a layout changes, its price read can stop until the parser in `worker/` is updated.
 - Similar-item matching is a name heuristic, not a spec check. Check model, size, colour, condition and warranty on the retailer page.
 - Price-beat results are a guide, not a guarantee. The retailer decides each claim. No account and no server database: bookmarks and typed prices stay on the device.
@@ -80,12 +81,12 @@ Main exclusions (cashback, bundles, marketplace sellers, grey imports, clearance
 
 ```bash
 npm install
-npm test          # 48 tests: price-beat (7 retailers), bookmarks, similar matching, cross-shop grouping, used labels
+npm test          # 58 tests: strict search matching, price-beat (7 retailers), bookmarks, similar matching, cross-shop grouping, used labels
 npm run typecheck
 npm run build
 ```
 
-Test files: `src/lib/pricebeat.test.ts`, `src/lib/bookmarks.test.ts`, `src/lib/similar.test.ts`, `src/lib/offers.test.ts`.
+Test files: `src/lib/match.test.ts`, `src/lib/pricebeat.test.ts`, `src/lib/bookmarks.test.ts`, `src/lib/similar.test.ts`, `src/lib/offers.test.ts`.
 
 ## Run locally
 
@@ -102,7 +103,7 @@ The web app calls `/api/search` and `/api/product`, which run in the deployed pr
 src/                 React web app
   lib/               policies and shop list, price-beat maths, bookmarks, grouping, similar matching, updates, API client
   components/        screens and UI parts
-worker/              Price service modules: index.ts (routes, cache), shared.ts, jb.ts, tgg.ts, officeworks.ts, amazon.ts, cex.ts, srg.ts, bcf.ts, rebel.ts, anaconda.ts
+worker/              Price service modules: index.ts (routes, cache), shared.ts, match.ts (strict title matching), jb.ts, tgg.ts, officeworks.ts, amazon.ts, cex.ts, srg.ts, bcf.ts, rebel.ts, anaconda.ts
 worker-dist/         Built worker uploaded by the host (generated, not committed)
 deploy.json          Host manifest (worker modules + dist assets)
 public/              PWA manifest, icons (generated), service worker
