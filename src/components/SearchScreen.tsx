@@ -183,7 +183,8 @@ export function SearchScreen({
           <details className="card">
             <summary style={{ fontWeight: 700 }}>What we searched</summary>
             <p className="muted small" style={{ margin: '8px 0 0' }}>
-              Search term sent to every shop: <strong>“{response.query}”</strong>. Here is what each live shop matched it to.
+              Search term sent to every shop: <strong>“{response.query}”</strong>. A shop is shown only when the product title has
+              every word you typed. Here is what each live shop matched it to.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
               {liveEntries.map(({ id, result }) => {
@@ -199,7 +200,11 @@ export function SearchScreen({
                       {result.status === 'ok'
                         ? titles.length > 0
                           ? `Searched “${result.searchedFor ?? response.query}” · Matched: ${titles.join('; ')}${more}`
-                          : `Searched “${result.searchedFor ?? response.query}” · No matching item returned.`
+                          : `Searched “${result.searchedFor ?? response.query}” · No real match. ${
+                              result.dropped && result.dropped > 0
+                                ? `Shop returned ${result.dropped} unrelated item${result.dropped === 1 ? '' : 's'}, none shown.`
+                                : 'Shop returned no item.'
+                            }`
                         : `Searched “${result.searchedFor ?? response.query}” · Price could not be read.`}
                     </span>
                   </div>
