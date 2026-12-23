@@ -1,4 +1,5 @@
 /** The Good Guys: server-rendered search cards and product JSON-LD. */
+import { matchesSearch } from './match.js';
 import {
   absoluteUrl,
   attr,
@@ -54,15 +55,8 @@ export async function fetchTGG(query: string): Promise<Offer[]> {
   }
   const parsed = parseTGGSearch(html);
   // The Good Guys shows unrelated fallback products when nothing matches.
-  // Keep only cards that share a word with the search.
-  const words = query
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 2 && !['the', 'and', 'for', 'with', 'inch'].includes(w));
-  const offers = parsed.filter((o) => {
-    const titleWords = o.title.toLowerCase().split(/[^a-z0-9]+/);
-    return words.some((w) => titleWords.includes(w));
-  });
+  // Keep only cards whose title really matches the search.
+  const offers = parsed.filter((o) => matchesSearch(query, o.title));
   if (offers.length === 0 && parsed.length === 0 && !/no results|0 results|did not match/i.test(html)) {
     throw new Error('The Good Guys page layout could not be read');
   }
